@@ -80,7 +80,7 @@ try {
 
     $offset = ($current_page - 1) * $per_page;
 
-    $sql = "SELECT e.id, e.title, e.total_marks, e.results_published, s.department, s.semester,
+    $sql = "SELECT e.id, e.title, e.total_marks, e.created_at, e.results_published, s.department, s.semester,
             a.name as creator_name, a.status as creator_status,
             (SELECT COUNT(*) FROM exam_attempts WHERE exam_id = e.id AND status IN ('completed', 'disqualified')) AS total_attempts
             FROM exams e
@@ -144,6 +144,7 @@ include __DIR__ . '/../components/admin-sidebar.php';
                                 <td>
                                     <strong><?= e($exam['title']) ?></strong>
                                     <div style="font-size: 0.78rem; color: var(--color-text-secondary); margin-top: 2px;">
+                                        <p>Created: <?= e($exam['created_at']) ?></p>
                                         Author: <strong><?= e($exam['creator_name'] ?? 'System') ?></strong>
                                         <?php if (($exam['creator_status'] ?? '') === 'retired'): ?>
                                             <span class="badge badge-warning" style="font-size: 0.65rem; padding: 1px 4px;">Retired</span>

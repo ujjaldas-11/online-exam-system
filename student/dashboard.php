@@ -16,11 +16,11 @@ $semester = (int) $_SESSION['semester'];
 $department = (string) $_SESSION['department'];
 $student_id = (int) $_SESSION['student_id'];
 
-$filterYear = isset($_GET['year']) && $_GET['year'] === 'all' ? 'all' : (isset($_GET['year']) && is_numeric($_GET['year']) && (int)$_GET['year'] > 0 ? (int)$_GET['year'] : (int)date('Y'));
+// $filterYear = isset($_GET['year']) && $_GET['year'] === 'all' ? 'all' : (isset($_GET['year']) && is_numeric($_GET['year']) && (int)$_GET['year'] > 0 ? (int)$_GET['year'] : (int)date('Y'));
 
 // --- 1. Fetch All Applicable Exams ---
 try {
-    $yearSql = ($filterYear !== 'all') ? "AND YEAR(COALESCE(e.start_time, e.created_at)) = :year" : "";
+    // $yearSql = ($filterYear !== 'all') ? "AND YEAR(COALESCE(e.start_time, e.created_at)) = :year" : "";
     $sql = "
         SELECT
             e.id, e.title, e.description, e.duration_minutes, e.total_marks,
@@ -32,15 +32,15 @@ try {
         LEFT JOIN exam_attempts ea ON e.id = ea.exam_id AND ea.student_id = :student_id
         WHERE s.department = :department
           AND s.semester = :semester
-          AND e.status IN ('active', 'scheduled', 'ended')
+          AND e.status IN ('active', 'scheduled')
           $yearSql
-        ORDER BY FIELD(e.status, 'active', 'scheduled', 'ended'), e.start_time DESC
+        ORDER BY FIELD(e.status, 'active', 'scheduled'), e.start_time DESC
     ";
     $stmt = $pdo->prepare($sql);
     $execParams = [':semester' => $semester, ':department' => $department, ':student_id' => $student_id];
-    if ($filterYear !== 'all') {
-        $execParams[':year'] = $filterYear;
-    }
+    // if ($filterYear !== 'all') {
+    //     $execParams[':year'] = $filterYear;
+    // }
     $stmt->execute($execParams);
     $available_exams = $stmt->fetchAll();
 } catch (PDOException $e) {
@@ -87,7 +87,8 @@ foreach ($available_exams as $exam) {
         }
         $exam['category'] = 'active';
     } else {
-        $exam['category'] = 'ended';
+        // $exam['category'] = 'ended';
+        continue;
     }
     $processed_exams[] = $exam;
 }
@@ -242,27 +243,23 @@ try {
 $form_action = 'dashboard.php';
 $search_placeholder = 'Search exam or subject...';
 $show_status = true;
-$show_year = true;
+$show_year = false;
 $status_list = [
     'active' => 'Active Now',
     'scheduled' => 'Upcoming',
-    'ended' => 'Ended',
+    // 'ended' => 'Ended',
 ];
 
 $filterQ = strtolower(trim(clean_input($_GET['q'] ?? '')));
 $filterStatus = clean_input($_GET['status'] ?? '');
+if (!in_array($filterStatus, ['active', 'scheduled'], true)) {
+    $filterStatus = '';
+}
 $current_page = max(1, (int) ($_GET['page'] ?? 1));
 $per_page = 9;
 
 $filtered_exams = [];
 foreach ($processed_exams as $exam) {
-    if ($filterYear !== 'all') {
-        $exam_date = !empty($exam['start_time']) ? $exam['start_time'] : ($exam['created_at'] ?? '');
-        $exam_year = $exam_date ? (int)date('Y', strtotime($exam_date)) : (int)date('Y');
-        if ($exam_year !== $filterYear) {
-            continue;
-        }
-    }
     if ($filterStatus !== '' && $exam['status'] !== $filterStatus) {
         continue;
     }
