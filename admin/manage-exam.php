@@ -141,29 +141,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['create_exam']) || is
 
                     set_flash('success', 'Exam updated successfully!');
                     redirect('control-exams.php');
-                } else {
-                    // RUN SQL INSERT
-                    $creator_id = $_SESSION['admin_id'] ?? null;
-                    $stmt = $pdo->prepare('
-                        INSERT INTO exams
-                        (title, subject_id, duration_minutes, total_marks, negative_marks_per_question, total_questions_to_ask, access_pin, target_units, status, start_time, end_time, created_by)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ');
-                    $stmt->execute([
-                        $form_data['title'], $form_data['subject_id'], $form_data['duration_minutes'], $form_data['total_marks'], $form_data['negative_marks_per_question'], $form_data['total_questions_to_ask'], $form_data['access_pin'] ?: null, $form_data['target_units'], $calc_status, $start_time_db, $end_time_db, $creator_id
-                    ]);
-                    $newExamId = (int) $pdo->lastInsertId();
+                    } else {
+                        $stampSource = $start_time_db ? strtotime($start_time_db) : time();
+                        $monthYear   = strtolower(date('M-Y', $stampSource));
 
-                    if (function_exists('log_admin_action')) {
-                        log_admin_action($pdo, 'create_exam', 'exam', $newExamId, "Created exam: {$form_data['title']} (Status:$calc_status)");
+                        $finalTitle = trim($form_data['title']);
+                        if (!preg_match('/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)-\d{4}$/i', $finalTitle)) {
+                            $finalTitle = mb_substr($finalTitle, 0, 200 - strlen($monthYear) - 1) . ' ' . $monthYear;
+                        }
+                        // RUN SQL INSERT
+                        $creator_id = $_SESSION['admin_id'] ?? null;
+                        $stmt = $pdo->prepare('
+                            INSERT INTO exams
+                            (title, subject_id, duration_minutes, total_marks, negative_marks_per_question, total_questions_to_ask, access_pin, target_units, status, start_time, end_time, created_by)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ');
+                        $stmt->execute([
+                            $finalTitle, $form_data['subject_id'], $form_data['duration_minutes'], $form_data['total_marks'],
+                            $form_data['negative_marks_per_question'], $form_data['total_questions_to_ask'],
+                            $form_data['access_pin'] ?: null, $form_data['target_units'], $calc_status,
+                            $start_time_db, $end_time_db, $creator_id
+                        ]);
+                        $newExamId = (int) $pdo->lastInsertId();
+
+                        if (function_exists('log_admin_action')) {
+                            log_admin_action($pdo, 'create_exam', 'exam', $newExamId, "Created exam: {$finalTitle} (Status: $calc_status)");
+                        }
+
+                        set_flash('success', ($calc_status === 'scheduled')
+                            ? "Exam scheduled successfully for " . date('M d, Y h:i A', strtotime($start_time_db)) . "! It will activate automatically."
+                            : "Exam created successfully!");
+                        redirect('control-exams.php');
+                        $form_data = [];  // Clear form on success
                     }
-
-                    set_flash('success', ($calc_status === 'scheduled')
-                        ? 'Exam scheduled successfully for ' . date('M d, Y h:i A', strtotime($start_time_db)) . '! It will activate automatically.'
-                        : 'Exam created successfully!');
-                    redirect('control-exams.php');
-                    $form_data = [];  // Clear form on success
-                }
             } catch (PDOException $e) {
                 set_flash('error', safe_db_error($e, 'Failed to save examination.'));
                 redirect('manage-exam.php');
