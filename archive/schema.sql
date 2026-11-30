@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS `students` (
   `semester` tinyint(3) unsigned NOT NULL,
   `phone_number` varchar(20) DEFAULT NULL,
   `gender` enum('male','female','others') DEFAULT NULL,
-  `status` enum('pending','active','rejected','blocked') NOT NULL DEFAULT 'pending',
+  `status` enum('pending','active','rejected','blocked', 'passed_out') NOT NULL DEFAULT 'pending',
   `reviewed_by` int(11) DEFAULT NULL,
   `reviewed_at` datetime DEFAULT NULL,
   `active_session_id` varchar(128) DEFAULT NULL,

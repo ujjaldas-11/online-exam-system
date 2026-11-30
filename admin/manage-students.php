@@ -106,24 +106,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $password = $_POST['password'] ?? '';
 
         if (empty($name) || empty($email) || empty($roll) || empty($dept) || $sem < 1 || $sem > 8 || empty($password)) {
-            $message = "Please fill in all required fields.";
-            $message_type = 'error';
+            set_flash('error', 'Please fill in all required fields.');
+            redirect('manage-students.php');
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $message = "Please enter a valid student email address.";
-            $message_type = 'error';
+            set_flash('error', 'Please enter a valid student email address.');
+            redirect('manage-students.php');
         } elseif (strlen($password) < 6) {
-            $message = "Password must be at least 6 characters long.";
-            $message_type = 'error';
+            set_flash('warning', 'Password must be at least 6 characters long.');
+            redirect('manage-students.php');
         } elseif (!in_array($gender, ['male', 'female', 'others'])) { // Added Gender Validation
-            $message = "Please select a valid gender (Male, Female, or Others).";
-            $message_type = 'error';
+            set_flash('error', 'Please select a valid gender (Male, Female, or Others).');
+            redirect('manage-students.php');
         } else {
             try {
                 $chk = $pdo->prepare("SELECT id FROM students WHERE email = ? OR roll_number = ? LIMIT 1");
                 $chk->execute([$email, $roll]);
                 if ($chk->fetch()) {
-                    $message = "A student with this email address or roll number already exists.";
-                    $message_type = 'error';
+                    set_flash('error', 'A student with this email address or roll number already exists.');
+                    redirect('manage-students.php');
                 } else {
                     $hashed = password_hash($password, PASSWORD_DEFAULT);
                     $ins = $pdo->prepare("
@@ -140,13 +140,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     redirect('manage-students.php');
                 }
             } catch (PDOException $e) {
-                $message = safe_db_error($e, "Failed to create student account.");
-                $message_type = 'error';
+                set_flash('error', safe_db_error($e, "Failed to create student account."));
+                redirect('manage-students.php');
             }
         }
     }
 
-    
+    //edit student block
     elseif (isset($_POST['edit_student'])) {
         $studentId = int_param($_POST['student_id'] ?? 0);
         $name = clean_input($_POST['name'] ?? '');
@@ -159,21 +159,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $status = clean_input($_POST['status'] ?? 'active');
 
         if ($studentId <= 0 || empty($name) || empty($email) || empty($roll) || empty($dept) || $sem < 1 || $sem > 8) {
-            $message = "Please verify all required student details.";
-            $message_type = 'error';
-        } elseif (!in_array($status, ['active', 'blocked', 'pending', 'rejected'], true)) {
-            $message = "Invalid student status specified.";
-            $message_type = 'error';
+            set_flash('warning', 'Please verify all required student details.');
+            redirect('manage-students.php');
+        } elseif (!in_array($status, ['active', 'blocked', 'pending', 'rejected', 'passed_out'], true)) {
+            clear_active_session($pdo, 'student', $studentId, null, true);
+            set_flash('error', 'Invalid student status specified.');
+            redirect('manage-students.php');
         } elseif (!in_array($gender, ['male', 'female', 'others'])) {
-            $message = "Please select a valid gender (Male, Female, or Others).";
-            $message_type = 'error';
+            set_flash('error', 'Please select a valid gender (Male, Female, or Others).');
+            redirect('manage-students.php');
         } else {
             try {
                 $chk = $pdo->prepare("SELECT id FROM students WHERE (email = ? OR roll_number = ?) AND id != ? LIMIT 1");
                 $chk->execute([$email, $roll, $studentId]);
                 if ($chk->fetch()) {
-                    $message = "Another student is already using this email or roll number.";
-                    $message_type = 'error';
+                    set_flash('warning', 'Another student is already using this email or roll number.');
+                    redirect('manage-students.php');
                 } else {
                     $up = $pdo->prepare("
                         UPDATE students
@@ -225,8 +226,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     redirect('manage-students.php');
                 }
             } catch (PDOException $e) {
-                $message = safe_db_error($e, "Failed to update student status.");
-                $message_type = 'error';
+                set_flash('error', safe_db_error($e, "Failed to update student status."));
+                redirect('manage-students.php');
             }
         }
     }
@@ -256,8 +257,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     redirect('manage-students.php');
                 }
             } catch (PDOException $e) {
-                $message = safe_db_error($e, "Failed to reset password.");
-                $message_type = 'error';
+                set_flash('error', safe_db_error($e, "Failed to reset password."));
+                redirect('manage-students.php');
             }
         }
     }
@@ -287,8 +288,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     redirect('manage-students.php');
                 }
             } catch (PDOException $e) {
-                $message = safe_db_error($e, "Cannot delete student with active exam records.");
-                $message_type = 'error';
+                set_flash('error', safe_db_error($e, "Cannot delete student with active exam records."));
+                redirect('manage-students.php');
             }
         }
     }
@@ -299,46 +300,82 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             http_response_code(403);
             die("Access Denied: Superadmin privileges required for cohort bulk promotion.");
         }
+
         $sourceDept = clean_input($_POST['source_dept'] ?? '');
-        $fromSem = int_param($_POST['from_semester'] ?? 0);
-        $toSem = int_param($_POST['to_semester'] ?? 0);
+        $fromSem    = int_param($_POST['from_semester'] ?? 0);
+        $toRaw      = clean_input($_POST['to_semester'] ?? '');
+        $isPassout  = ($toRaw === 'passed_out');
+        $toSem      = $isPassout ? 0 : int_param($toRaw);
         $onlyActive = isset($_POST['only_active']);
 
-        if (empty($sourceDept) || $fromSem < 1 || $fromSem > 8 || $toSem < 1 || $toSem > 8) {
-            $message = "Please select valid department and semesters for promotion.";
-            $message_type = 'error';
-        } elseif ($toSem <= $fromSem) {
-            $message = "Target semester must be higher than current semester.";
-            $message_type = 'error';
+        if (empty($sourceDept) || $fromSem < 1 || $fromSem > 8 || (!$isPassout && ($toSem < 2 || $toSem > 8))) {
+            set_flash('error', 'Please select valid department and semesters for promotion.');
+            redirect('manage-students.php');
+        } elseif (!$isPassout && $toSem <= $fromSem) {
+            set_flash('error', 'Target semester must be higher than current semester.');
+            redirect('manage-students.php');
         } else {
             try {
-                $statusSql = $onlyActive ? " AND status = 'active'" : "";
-                
-                $countStmt = $pdo->prepare("SELECT COUNT(*) FROM students WHERE department = ? AND semester = ? $statusSql");
-                $countStmt->execute([$sourceDept, $fromSem]);
-                $matchCount = (int) $countStmt->fetchColumn();
+                // When unchecked, include blocked students but still skip pending/rejected/already passed_out
+                $statusSql = $onlyActive
+                    ? " AND status = 'active'"
+                    : " AND status NOT IN ('pending', 'rejected', 'passed_out')";
 
-                if ($matchCount === 0) {
-                    $message = "No matching students found in $sourceDept Semester $fromSem to promote.";
-                    $message_type = 'error';
+                if ($isPassout) {
+                    $idStmt = $pdo->prepare("SELECT id FROM students WHERE department = ? AND semester = ? $statusSql");
+                    $idStmt->execute([$sourceDept, $fromSem]);
+                    $affectedIds = $idStmt->fetchAll(PDO::FETCH_COLUMN);
+                    $matchCount  = count($affectedIds);
+
+                    if ($matchCount === 0) {
+                        set_flash('error', 'No matching students found in $sourceDept Semester $fromSem to mark as Passed Out.');
+                        redirect('manage-students.php');
+                    } else {
+                        $upStmt = $pdo->prepare("UPDATE students SET status = 'passed_out' WHERE department = ? AND semester = ? $statusSql");
+                        $upStmt->execute([$sourceDept, $fromSem]);
+
+                        foreach ($affectedIds as $sid) {
+                            clear_active_session($pdo, 'student', (int) $sid, null, true);
+                        }
+
+                        log_admin_action(
+                            $pdo,
+                            'bulk_promote_cohort',
+                            'student',
+                            0,
+                            "Bulk marked $matchCount student(s) in $sourceDept Semester $fromSem as passed_out"
+                        );
+
+                        set_flash('success', "Successfully marked $matchCount student(s) in $sourceDept Semester $fromSem as Passed Out!");
+                        redirect('manage-students.php?department=' . urlencode($sourceDept) . '&status=passed_out');
+                    }
                 } else {
-                    $upStmt = $pdo->prepare("UPDATE students SET semester = ? WHERE department = ? AND semester = ? $statusSql");
-                    $upStmt->execute([$toSem, $sourceDept, $fromSem]);
+                    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM students WHERE department = ? AND semester = ? $statusSql");
+                    $countStmt->execute([$sourceDept, $fromSem]);
+                    $matchCount = (int) $countStmt->fetchColumn();
 
-                    log_admin_action(
-                        $pdo,
-                        'bulk_promote_cohort',
-                        'student',
-                        0,
-                        "Bulk promoted $matchCount students in $sourceDept from Semester $fromSem to Semester $toSem"
-                    );
+                    if ($matchCount === 0) {
+                        set_flash('error', 'No matching students found in $sourceDept Semester $fromSem to promote.');
+                        redirect('manage-students.php');
+                    } else {
+                        $upStmt = $pdo->prepare("UPDATE students SET semester = ? WHERE department = ? AND semester = ? $statusSql");
+                        $upStmt->execute([$toSem, $sourceDept, $fromSem]);
 
-                    set_flash('success', "Successfully promoted $matchCount student(s) in $sourceDept from Semester $fromSem to Semester $toSem!");
-                    redirect('manage-students.php?department=' . urlencode($sourceDept) . '&semester=' . $toSem);
+                        log_admin_action(
+                            $pdo,
+                            'bulk_promote_cohort',
+                            'student',
+                            0,
+                            "Bulk promoted $matchCount students in $sourceDept from Semester $fromSem to Semester $toSem"
+                        );
+
+                        set_flash('success', "Successfully promoted $matchCount student(s) in $sourceDept from Semester $fromSem to Semester $toSem!");
+                        redirect('manage-students.php?department=' . urlencode($sourceDept) . '&semester=' . $toSem);
+                    }
                 }
             } catch (PDOException $e) {
-                $message = safe_db_error($e, "Failed to bulk promote students.");
-                $message_type = 'error';
+                set_flash('error', safe_db_error($e, "Failed to bulk promote students."));
+                redirect('manage-students.php');
             }
         }
     }
@@ -354,8 +391,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $studentIds = array_filter(array_map('intval', $idList), fn($id) => $id > 0);
 
         if (empty($studentIds)) {
-            $message = "No students selected for promotion.";
-            $message_type = 'error';
+            set_flash('error', 'No students selected for promotion.');
+            redirect('manage-students.php');
         } else {
             try {
                 $placeholders = implode(',', array_fill(0, count($studentIds), '?'));
@@ -397,8 +434,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
-                $message = safe_db_error($e, "Failed to promote selected students.");
-                $message_type = 'error';
+                set_flash('error', safe_db_error($e, "Failed to promote selected students."));
+                redirect('manage-students.php');
             }
         }
     }
@@ -416,7 +453,8 @@ $status_list = [
     'pending'   => 'Pending',
     'active' => 'Active',
     'rejected'    => 'Rejected',
-    'blocked'    => 'Bloked'
+    'blocked'    => 'Bloked',
+    'passed_out' => 'Passed Out'
 ];
 
 $departments = CurriculumService::getDepartments($pdo);
@@ -459,6 +497,7 @@ try {
     $blockedCount = (int) $pdo->query("SELECT COUNT(*) FROM students WHERE status = 'blocked'")->fetchColumn();
     $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM students WHERE status = 'pending'")->fetchColumn();
     $rejectedCount = (int) $pdo->query("SELECT COUNT(*) FROM students WHERE status = 'rejected'")->fetchColumn();
+    $PassedOutCount = (int) $pdo->query("SELECT COUNT(*) FROM students WHERE status = 'passed_out'")->fetchColumn();
 
     // Total count for current filter
     $countSql = "SELECT COUNT(*) FROM students s $whereClause";
@@ -574,6 +613,13 @@ include __DIR__ . '/../components/admin-sidebar.php';
                 <span class="material-symbols-outlined icon-sm" style="color: #f59e0b;">pending</span> Pending Verification
             </div>
         </div>
+
+        <div class="stat-card" style="border-left: 4px solid #f59e0b;">
+            <div class="stat-num" style="color: #f59e0b;"><?= $PassedOutCount ?></div>
+            <div class="stat-label" style="display: flex; align-items: center; gap: 6px;">
+                <span class="material-symbols-outlined icon-sm" style="color: #f59e0b;">school</span> Passed Out
+            </div>
+        </div>
     </div>
 
     <?php include __DIR__ . '/../components/filter-bar.php'; ?>
@@ -672,6 +718,10 @@ include __DIR__ . '/../components/admin-sidebar.php';
                                         <span class="badge badge-warning" style="display: inline-flex; align-items: center; gap: 3px;">
                                             <span class="material-symbols-outlined icon-xs">schedule</span> Pending
                                         </span>
+                                    <?php elseif ($st['status'] === 'passed_out'): ?>
+                                        <span class="badge badge-info" style="display: inline-flex; align-items: center; gap: 3px;">
+                                        <span class="material-symbols-outlined icon-xs">school</span> Passed Out
+                                    </span>
                                     <?php else: ?>
                                         <span class="badge" style="background: #f1f5f9; color: #64748b;">
                                             <?= e(ucfirst($st['status'])) ?>
@@ -786,7 +836,7 @@ include __DIR__ . '/../components/admin-sidebar.php';
                         <label>From Current Semester *</label>
                         <select name="from_semester" id="promote_from_sem" required onchange="handleFromSemChange(this.value)">
                             <option value="">Select Current Sem</option>
-                            <?php for ($i = 1; $i <= 7; $i++): ?>
+                            <?php for ($i = 1; $i <= 8; $i++): ?>
                                 <option value="<?= $i ?>">Semester <?= $i ?></option>
                             <?php endfor; ?>
                         </select>
@@ -799,6 +849,7 @@ include __DIR__ . '/../components/admin-sidebar.php';
                             <?php for ($i = 2; $i <= 8; $i++): ?>
                                 <option value="<?= $i ?>">Semester <?= $i ?></option>
                             <?php endfor; ?>
+                            <option value="passed_out">Passed Out</option>
                         </select>
                     </div>
                 </div>
@@ -975,6 +1026,7 @@ include __DIR__ . '/../components/admin-sidebar.php';
                         <option value="blocked">Blocked (Login and exam access suspended)</option>
                         <option value="pending">Pending Verification</option>
                         <option value="rejected">Rejected</option>
+                        <option value="passed_out">Passed Out</option>
                     </select>
                     <label>Account Status *</label>
                 </div>
