@@ -568,7 +568,7 @@ input[type="password"]::-ms-clear,
   line-height: 1.2;
   border-radius: var(--radius-md);
   border: 1px solid
-    color-mix(in srgb, var(--color-white) 18%, var(--color-primary));
+    color-mix(in srgb, var(--color-white) 18%, var(--color-primary-light));
   cursor: pointer;
   /* soft top-light sheen gives the primary button a glassy body */
   background:
@@ -577,7 +577,7 @@ input[type="password"]::-ms-clear,
       color-mix(in srgb, var(--color-white) 16%, transparent),
       transparent 60%
     ),
-    var(--color-primary);
+    var(--color-primary-light);
   color: var(--color-white);
   text-decoration: none;
   box-shadow:
@@ -599,7 +599,7 @@ input[type="password"]::-ms-clear,
     ),
     var(--color-primary-hover);
   color: var(--color-white);
-  border-color: var(--color-primary-hover);
+  border-color: var(--color-primary-light);
   box-shadow:
     var(--shadow-lg),
     inset 0 1px 0 color-mix(in srgb, var(--color-white) 28%, transparent);

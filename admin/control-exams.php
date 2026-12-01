@@ -411,7 +411,7 @@ include __DIR__ . '/../components/admin-sidebar.php';
                                         <?= e($exam['subject_name']) ?> (<?= e($exam['department']) ?>, Sem
                                         <?= e((string) $exam['semester']) ?>)
                                     </small> <br>
-                                    <small>created: <?= e((string) $exam['created_at']) ?></small>
+                                    <small>Created: <?= e(date('d/m/y', strtotime((string) $exam['created_at']))) ?></small>
                                     <div style="font-size: 0.76rem; color: var(--color-text-secondary); margin-top: 2px;">
                                         By: <strong><?= e($exam['creator_name'] ?? 'System') ?></strong>
                                         <?php if (($exam['creator_status'] ?? '') === 'retired'): ?>
