@@ -144,7 +144,7 @@ include __DIR__ . '/../components/admin-sidebar.php';
                                 <td>
                                     <strong><?= e($exam['title']) ?></strong>
                                     <div style="font-size: 0.78rem; color: var(--color-text-secondary); margin-top: 2px;">
-                                        <p>Created: <?= e($exam['created_at']) ?></p>
+                                        <p>Created: <?= e(date('d/m/y - h:i A', strtotime((string) $exam['created_at']))) ?></p>
                                         Author: <strong><?= e($exam['creator_name'] ?? 'System') ?></strong>
                                         <?php if (($exam['creator_status'] ?? '') === 'retired'): ?>
                                             <span class="badge badge-warning" style="font-size: 0.65rem; padding: 1px 4px;">Retired</span>
