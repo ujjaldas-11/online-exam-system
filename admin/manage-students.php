@@ -18,13 +18,13 @@ require_admin();
 $message = '';
 $message_type = '';
 
-if (has_flash('success')) {
-    $message = get_flash('success');
-    $message_type = 'success';
-} elseif (has_flash('error')) {
-    $message = get_flash('error');
-    $message_type = 'error';
-}
+// if (has_flash('success')) {
+//     $message = get_flash('success');
+//     $message_type = 'success';
+// } elseif (has_flash('error')) {
+//     $message = get_flash('error');
+//     $message_type = 'error';
+// }
 
 $isAdminSuper = is_superadmin();
 $adminId = (int) ($_SESSION['admin_id'] ?? 0);
@@ -545,6 +545,7 @@ include __DIR__ . '/../components/admin-sidebar.php';
         </div>
     <?php endif; ?>
 
+    <?php include __DIR__ . '/../components/flash-messages.php'; ?> 
     <!-- Header -->
     <div class="page-header">
         <div>

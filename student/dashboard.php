@@ -33,14 +33,10 @@ try {
         WHERE s.department = :department
           AND s.semester = :semester
           AND e.status IN ('active', 'scheduled')
-          $yearSql
         ORDER BY FIELD(e.status, 'active', 'scheduled'), e.start_time DESC
     ";
     $stmt = $pdo->prepare($sql);
     $execParams = [':semester' => $semester, ':department' => $department, ':student_id' => $student_id];
-    // if ($filterYear !== 'all') {
-    //     $execParams[':year'] = $filterYear;
-    // }
     $stmt->execute($execParams);
     $available_exams = $stmt->fetchAll();
 } catch (PDOException $e) {

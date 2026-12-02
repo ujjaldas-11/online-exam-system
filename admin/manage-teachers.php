@@ -13,13 +13,13 @@ require_superadmin();
 $message = '';
 $message_type = '';
 
-if (has_flash('success')) {
-    $message = get_flash('success');
-    $message_type = 'success';
-} elseif (has_flash('error')) {
-    $message = get_flash('error');
-    $message_type = 'error';
-}
+// if (has_flash('success')) {
+//     $message = get_flash('success');
+//     $message_type = 'success';
+// } elseif (has_flash('error')) {
+//     $message = get_flash('error');
+//     $message_type = 'error';
+// }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
