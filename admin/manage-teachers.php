@@ -73,9 +73,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     redirect('manage-teachers.php');
                 }
             } catch (PDOException $e) {
-                die("<div style='background:#fee; padding:20px; color:#c00; font-family:monospace;'>
-                    <strong>Database Error:</strong><br>" . $e->getMessage() . "
-                 </div>");
+                // die("<div style='background:#fee; padding:20px; color:#c00; font-family:monospace;'>
+                //     <strong>Database Error:</strong><br>" . $e->getMessage() . "
+                //  </div>");
                 set_flash('error', safe_db_error($e, "Failed to create teacher account."));
                 redirect('manage-teachers.php');
             }
