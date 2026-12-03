@@ -150,12 +150,14 @@ include __DIR__ . '/../components/student-navbar.php';
                                     </td>
                                     <td>
                                         <div class="action-buttons">
-                                            <a href="download-card.php?attempt_id=<?= (int) $result['attempt_id'] ?>"
+                                            <!-- <a href="download-card.php?attempt_id=<?= (int) $result['attempt_id'] ?>"
                                                class="btn btn-secondary btn-sm"
                                                title="Download Score Card">
                                                 <span class="material-symbols-outlined icon-xs">picture_as_pdf</span>
                                                 Score Card
-                                            </a>
+                                            </a> -->
+                                            <a href="result.php?exam_id=<?= (int) $result['attempt_id'] ?>" class="btn btn-secondary btn-sm">Score</a>
+
                                             <a href="review-exam.php?attempt_id=<?= (int) $result['attempt_id'] ?>"
                                                class="btn btn-primary btn-sm">
                                                 Review Exam
